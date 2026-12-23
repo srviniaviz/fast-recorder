@@ -1,7 +1,11 @@
 #include "recording/RecorderController.h"
+#ifdef _WIN32
 #include "recording/AmfBackend.h"
 #include "recording/MediaFoundationBackend.h"
 #include "recording/NvencBackend.h"
+#else
+#include "linux/GstBackend.h"
+#endif
 
 #include <utility>
 
@@ -9,6 +13,7 @@ namespace fastrecord::recording {
 
 namespace {
 
+#ifdef _WIN32
 std::unique_ptr<IRecordingBackend> createBackend(EncoderEngine engine) {
     if (engine == EncoderEngine::Nvenc) {
         return std::make_unique<NvencBackend>();
@@ -21,6 +26,12 @@ std::unique_ptr<IRecordingBackend> createBackend(EncoderEngine engine) {
     }
     return std::make_unique<MediaFoundationBackend>();
 }
+#else
+// A single backend covers every engine: the encoder is a pipeline element.
+std::unique_ptr<IRecordingBackend> createBackend(EncoderEngine) {
+    return std::make_unique<linux_desktop::GstBackend>();
+}
+#endif
 
 } // namespace
 
@@ -42,11 +53,13 @@ OperationResult RecorderController::start(const RecordingSettings& settings) {
     RecordingSettings effectiveSettings = settings;
     effectiveSettings.engine = m_engine;
 
+#ifdef _WIN32
     if (settings.codec == VideoCodec::Av1 &&
         m_engine != EncoderEngine::Nvenc && m_engine != EncoderEngine::Amf) {
         m_state = RecorderState::Idle;
         return {false, L"AV1 nesta versão exige selecionar um encoder NVENC ou AMF compatível."};
     }
+#endif
 
     m_backend = m_backendFactory(m_engine);
 

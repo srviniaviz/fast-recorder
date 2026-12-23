@@ -340,10 +340,11 @@ LR"HTML(<symbol id="i-video" viewBox="0 0 20 20"><rect x="2.5" y="4" width="15" 
 <div class="campo"><div class="rot"><svg width="18" height="18" aria-hidden="true"><use href="#i-monitor"/></svg><div>Resolução</div></div><button class="seletor" id="resolutionSelect" data-label="Resolução"></button></div>
 <div class="campo"><div class="rot"><svg width="18" height="18" aria-hidden="true"><use href="#i-camera"/></svg><div>FPS</div></div><button class="seletor" id="fpsSelect" data-label="FPS"></button></div>
 <div class="campo"><div class="rot"><svg width="18" height="18" aria-hidden="true"><use href="#i-estrela"/></svg><div>Bitrate</div></div><div class="bitrate"><input type="range" id="bitrate" min="4" max="80" value="20" aria-label="Bitrate em Mbps"><output class="num" id="bitrateValue" for="bitrate">20 Mbps</output></div></div>
+<div class="campo" id="savedScreen" hidden><div class="rot"><svg width="18" height="18" aria-hidden="true"><use href="#i-monitor"/></svg><div><div>Tela gravada</div><div class="peq">A última escolha é reutilizada</div></div></div><button class="btn sec" id="forgetScreen">Escolher outra</button></div>
 </div><h3>Aplicativo</h3><div class="caixa">
-<div class="campo"><div class="rot"><svg width="18" height="18" aria-hidden="true"><use href="#i-pasta"/></svg><div><div>Destino dos vídeos</div><div class="peq">Pasta Vídeos do Windows</div></div></div><button class="btn sec" id="openFolderSettings">Abrir pasta</button></div>
-<div class="campo"><div class="rot"><svg width="18" height="18" aria-hidden="true"><use href="#i-ligar"/></svg><div><div>Iniciar com o Windows</div><div class="peq">Abre o Fast Record na bandeja ao entrar no Windows</div></div></div><button class="liga" id="startWithWindows" role="switch" aria-checked="false" aria-label="Iniciar com o Windows"><span class="chave"></span></button></div>
-<div class="campo"><div class="rot"><svg width="18" height="18" aria-hidden="true"><use href="#i-atualizar"/></svg><div style="min-width:0"><div>Atualizações</div><div class="peq" id="updateRow" role="status"><svg width="15" height="15" id="updateErrorIcon" aria-hidden="true" hidden><use href="#i-erro"/></svg><span id="updateStatus"></span></div></div></div><button class="btn sec" id="updateAction">Verificar</button></div>
+<div class="campo"><div class="rot"><svg width="18" height="18" aria-hidden="true"><use href="#i-pasta"/></svg><div><div>Destino dos vídeos</div><div class="peq" id="folderNote">Pasta Vídeos do Windows</div></div></div><button class="btn sec" id="openFolderSettings">Abrir pasta</button></div>
+<div class="campo"><div class="rot"><svg width="18" height="18" aria-hidden="true"><use href="#i-ligar"/></svg><div><div id="startupTitle">Iniciar com o Windows</div><div class="peq" id="startupNote">Abre o Fast Record na bandeja ao entrar no Windows</div></div></div><button class="liga" id="startWithWindows" role="switch" aria-checked="false" aria-labelledby="startupTitle"><span class="chave"></span></button></div>
+<div class="campo" id="updateField"><div class="rot"><svg width="18" height="18" aria-hidden="true"><use href="#i-atualizar"/></svg><div style="min-width:0"><div>Atualizações</div><div class="peq" id="updateRow" role="status"><svg width="15" height="15" id="updateErrorIcon" aria-hidden="true" hidden><use href="#i-erro"/></svg><span id="updateStatus"></span></div></div></div><button class="btn sec" id="updateAction">Verificar</button></div>
 </div></div></div>
 </div>
 
@@ -389,6 +390,11 @@ const setIcon=(node,name)=>node.querySelector('use').setAttribute('href','#i-'+n
 const icon=(name,size)=>{const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),use=document.createElementNS(ns,'use');svg.setAttribute('width',size);svg.setAttribute('height',size);svg.setAttribute('aria-hidden','true');use.setAttribute('href','#i-'+name);svg.append(use);return svg};
 const make=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node};
 const pad=value=>String(value).padStart(2,'0');
+/* No Linux o app define esta variável antes da página; no Windows ela não existe. */
+const platform=window.fastRecordPlatform||{};
+Object.entries(platform.texts||{}).forEach(([id,text])=>setText($(id),text));
+(platform.hidden||[]).forEach(id=>$(id).hidden=true);
+const revealPlace=platform.revealPlace||'no Explorer';
 
 document.querySelectorAll('[data-drag]').forEach(area=>area.addEventListener('pointerdown',e=>{if(e.button===0&&!e.target.closest('button'))send('drag')}));
 $('hide').onclick=()=>send('hide');
@@ -433,7 +439,7 @@ const recordingRow=item=>{
   const play=make('button','ico tocar');play.title='Reproduzir';play.tabIndex=-1;play.setAttribute('aria-label','Reproduzir '+when);play.append(icon('tocar',18));play.onclick=()=>send('open-recording:'+path);
   const middle=make('div','meio');middle.append(make('div','forte num',when),make('div','peq corta',item.name||''));
   const end=make('div','fim num');end.append(make('div','',item.duration||'–'),make('div','peq',item.size||''));
-  const reveal=make('button','ico');reveal.title='Mostrar no Explorer';reveal.tabIndex=-1;reveal.setAttribute('aria-label','Mostrar '+when+' no Explorer');reveal.append(icon('mostrar',17));reveal.onclick=()=>send('show-recording:'+path);
+  const reveal=make('button','ico');reveal.title='Mostrar '+revealPlace;reveal.tabIndex=-1;reveal.setAttribute('aria-label','Mostrar '+when+' '+revealPlace);reveal.append(icon('mostrar',17));reveal.onclick=()=>send('show-recording:'+path);
   row.append(play,middle,end,reveal);
   row.onclick=()=>selectRecording(row,false);
   row.ondblclick=e=>{if(!e.target.closest('button'))send('open-recording:'+path)};
@@ -457,7 +463,7 @@ recordingList.addEventListener('keydown',e=>{
 
 /* Menus de escolha */
 const choices={
-  engineSelect:[['auto','Automático'],['nvenc','NVENC · NVIDIA'],['amf','AMF · AMD'],['qsv','QSV · Intel'],['software','Software · CPU']],
+  engineSelect:platform.engines||[['auto','Automático'],['nvenc','NVENC · NVIDIA'],['amf','AMF · AMD'],['qsv','QSV · Intel'],['software','Software · CPU']],
   codecSelect:[['h264','H.264','Mais compatível'],['av1','AV1','Menor tamanho']],
   resolutionSelect:[['1280x720','720p'],['1920x1080','1080p'],['2560x1440','1440p'],['3840x2160','4K']],
   fpsSelect:[['24','24'],['30','30'],['60','60'],['120','120']],
@@ -522,17 +528,19 @@ const paintBitrate=value=>{const safe=Math.max(4,Math.min(80,Number(value)||20))
 bitrateSlider.addEventListener('input',()=>{bitrateDragging=true;paintBitrate(bitrateSlider.value)});
 bitrateSlider.addEventListener('change',()=>{bitrateDragging=false;send('bitrate:'+bitrateSlider.value)});
 $('startWithWindows').onclick=()=>send('toggle-start-with-windows');
+$('forgetScreen').onclick=()=>send('forget-screen');
 let updateAvailable=false;
 $('updateAction').onclick=()=>send(updateAvailable?'download-update':'check-updates');
 const renderSettings=s=>{
   engineControl.set(s.engine);codecControl.set(s.codec);resolutionControl.set(s.resolution);fpsControl.set(s.fps);
   if(!bitrateDragging)paintBitrate(s.bitrate);
-  const av1=s.codec==='av1',blocked=av1&&s.engine!=='nvenc'&&s.engine!=='amf',capability=s.capability||'';
+  const av1=s.codec==='av1',blocked=av1&&!platform.engines&&s.engine!=='nvenc'&&s.engine!=='amf',capability=s.capability||'';
   setText($('codecNote'),av1?'Menor tamanho':'Mais compatível');
   const alertText=blocked?(capability.startsWith('AV1 ')?capability:'AV1 requer NVENC ou AMF compatível; selecione um deles após atualizar o driver, se necessário.'):capability.includes(' Selecione ')?capability:'';
   setText($('capabilityAlertText'),alertText);setText($('capability'),capability);
   $('capabilityAlert').hidden=!alertText;$('capability').hidden=Boolean(alertText);
   $('startWithWindows').setAttribute('aria-checked',String(Boolean(s.startWithWindows)));
+  $('savedScreen').hidden=!s.savedScreen;
   updateAvailable=Boolean(s.updateAvailable);
   const status=(s.updateStatus||'Status indisponível').replace(/(v[\d.]*\d)\.$/,'$1'),failed=!s.updateBusy&&!updateAvailable&&!/^(Fast Record atualizado|Verificando|Baixando|Status)/.test(status);
   setText($('updateStatus'),status);$('updateErrorIcon').toggleAttribute('hidden',!failed);

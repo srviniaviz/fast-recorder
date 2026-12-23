@@ -5,7 +5,7 @@
 <h1 align="center">Fast Record</h1>
 
 <p align="center">
-  Um gravador de tela para Windows feito para sair do caminho.
+  Um gravador de tela para Windows e Linux feito para sair do caminho.
 </p>
 
 O Fast Record vive na bandeja do sistema e abre um painel compacto quando você precisa dele. A ideia é simples: escolher a fonte, ajustar a qualidade e começar a captura sem atravessar assistentes ou telas desnecessárias.
@@ -32,6 +32,23 @@ O Fast Record vive na bandeja do sistema e abre um painel compacto quando você 
 - opção para iniciar automaticamente com o Windows, já minimizado na bandeja;
 - detecção em tempo de execução dos drivers NVENC e AMF;
 - instância única: abrir o executável novamente traz o painel existente para frente.
+
+### No Linux
+
+O mesmo painel roda no Linux, com foco no Fedora Workstation (GNOME em Wayland). Gravação de tela, janela ou região, pausa, microfone com áudio do PC, histórico, transcrição e início automático funcionam como no Windows. O que muda:
+
+| | Windows | Linux |
+|---|---|---|
+| Captura | Windows Graphics Capture | portal ScreenCast + PipeWire |
+| Áudio | WASAPI | PipeWire/PulseAudio |
+| Encoders | NVENC, AMF, QSV, Media Foundation | VA-API (AMD/Intel), NVENC, SVT-AV1, OpenH264/x264 |
+| Escolha da janela ou do monitor | dentro do app | na janela do próprio sistema |
+| Atualizações | pelo app | pelo pacote RPM |
+
+- No Wayland só o sistema pode listar telas e janelas, por isso a escolha aparece em uma janela dele. A tela escolhida é lembrada; **Configurações → Tela gravada** permite trocar. Encerrar o compartilhamento pelo sistema, ou fechar a janela gravada, finaliza e salva o vídeo.
+- O GNOME só mostra ícones de bandeja com a extensão **AppIndicator** (`gnome-shell-extension-appindicator`). Sem ela, fechar o painel apenas o minimiza.
+- O Fedora não distribui H.264 por GPU. Sem o RPM Fusion, H.264 usa a CPU (OpenH264) e **AV1** usa a GPU quando ela tem suporte. Com `mesa-va-drivers-freeworld` (AMD) ou `intel-media-driver` (Intel), do RPM Fusion, o H.264 também passa para a GPU.
+- As preferências ficam em `~/.config/fast-record/settings.ini` e os modelos do Whisper em `~/.local/share/fast-record/models`.
 
 ### Transcrição local
 
@@ -70,7 +87,7 @@ Se o monitor for desconectado, sua resolução mudar ou a GPU falhar, o app tent
 
 ## Compilando
 
-### Requisitos
+### Requisitos no Windows
 
 - Windows 10 versão 1903 ou posterior, ou Windows 11;
 - Visual Studio com o workload **Desktop development with C++**;
@@ -82,7 +99,34 @@ Os binários do Fast Record usam o runtime C++ estático no Windows. Isso evita
 que uma versão antiga do Visual C++ instalada na máquina interfira na captura;
 o instalador não precisa baixar ou substituir o runtime MSVC.
 
-### Build básica
+### Fedora
+
+    sudo dnf install gcc-c++ cmake ninja-build git rpm-build \
+        gtk3-devel webkit2gtk4.1-devel libsoup3-devel libappindicator-gtk3-devel \
+        gstreamer1-devel gstreamer1-plugins-base-devel \
+        gstreamer1-plugins-good gstreamer1-plugins-bad-free \
+        gstreamer1-plugin-openh264 gstreamer1-plugin-libav pipewire-gstreamer
+    cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+    cmake --build build
+    ./build/fast-record
+
+Para gerar e instalar o pacote:
+
+    (cd build && cpack -G RPM)
+    sudo dnf install ./build/fast-record-*.rpm
+
+Os testes gravam vídeo e áudio gerados pelo GStreamer, com pausa, região e troca
+de janela, e decodificam o resultado. Não precisam de sessão gráfica:
+
+    ctest --test-dir build --output-on-failure -j 2
+
+O `capture-smoke` grava a tela real pelo portal, ou uma imagem gerada com
+`--source=generated`, para conferir um encoder específico:
+
+    cmake --build build --target capture-smoke
+    ./build/capture-smoke saida --engine=vaapi --codec=av1 --fps=60
+
+### Windows: build básica
 
     cmake -S . -B build -A x64
     cmake --build build --config Release
@@ -126,7 +170,8 @@ commit publicado recebe uma tag própria e não sobrescreve uma versão anterior
 Cada release publicado no GitHub contém:
 
 - `FastRecord-0.1.<build>-x64-Setup.exe`, instalador por usuário;
-- `FastRecord-0.1.<build>-x64.zip`, versão portátil.
+- `FastRecord-0.1.<build>-x64.zip`, versão portátil;
+- `fast-record-0.1.<build>-1.fc45.x86_64.rpm`, pacote para Fedora.
 
 O instalador cria atalhos no Menu Iniciar e na área de trabalho, registra o
 desinstalador e não precisa de privilégios de administrador. O Microsoft Edge
@@ -206,7 +251,9 @@ Gerenciador de Dispositivos, use H.264 e faça uma captura curta.
 ## Estrutura
 
     assets/          ícone e recursos visuais
+    packaging/linux/ atalho, ícone e metadados do pacote Linux
     src/app/         ciclo de vida, janela e preferências
+    src/linux/       app, captura e gravação no Linux
     src/platform/    integração com a bandeja do Windows
     src/recording/   estado do gravador e sondas NVENC/AMF/QSV
     src/resources/   recursos compilados no executável
@@ -224,7 +271,8 @@ Gerenciador de Dispositivos, use H.264 e faça uma captura curta.
 - [x] adicionar AV1 ao backend AMD AMF;
 - [x] implementar captura de janela e região;
 - [x] listar e reproduzir gravações recentes;
-- [x] empacotar versões automaticamente pelo GitHub Actions.
+- [x] empacotar versões automaticamente pelo GitHub Actions;
+- [x] suporte a Linux, com pacote para Fedora.
 
 ## Licença
 

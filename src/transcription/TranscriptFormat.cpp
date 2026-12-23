@@ -99,6 +99,43 @@ std::string encodeUtf8(const std::wstring& text) {
     return output;
 }
 
+std::wstring decodeUtf8(std::string_view text) {
+    std::wstring output;
+    output.reserve(text.size());
+    for (std::size_t index = 0; index < text.size();) {
+        const auto lead = static_cast<unsigned char>(text[index]);
+        const std::size_t length = lead < 0x80 ? 1 : (lead & 0xe0) == 0xc0 ? 2
+            : (lead & 0xf0) == 0xe0 ? 3 : (lead & 0xf8) == 0xf0 ? 4 : 0;
+        if (length == 0 || index + length > text.size()) {
+            return {};
+        }
+        std::uint32_t codePoint = length == 1 ? lead : lead & (0x7fu >> length);
+        for (std::size_t offset = 1; offset < length; ++offset) {
+            const auto next = static_cast<unsigned char>(text[index + offset]);
+            if ((next & 0xc0) != 0x80) {
+                return {};
+            }
+            codePoint = (codePoint << 6) | (next & 0x3fu);
+        }
+        constexpr std::uint32_t minimums[]{0, 0, 0x80, 0x800, 0x10000};
+        if (codePoint < minimums[length] || codePoint > 0x10ffff ||
+            (codePoint >= 0xd800 && codePoint <= 0xdfff)) {
+            return {};
+        }
+        index += length;
+        if constexpr (sizeof(wchar_t) == 2) {
+            if (codePoint > 0xffff) {
+                codePoint -= 0x10000;
+                output.push_back(static_cast<wchar_t>(0xd800 + (codePoint >> 10)));
+                output.push_back(static_cast<wchar_t>(0xdc00 + (codePoint & 0x3ff)));
+                continue;
+            }
+        }
+        output.push_back(static_cast<wchar_t>(codePoint));
+    }
+    return output;
+}
+
 std::filesystem::path srtPathForVideo(const std::filesystem::path& videoPath) {
     if (videoPath.empty()) {
         return {};

@@ -3,6 +3,7 @@
 #include "recording/RecorderController.h"
 #include "transcription/TranscriptionModel.h"
 
+#include <filesystem>
 #include <string>
 
 namespace fastrecord {
@@ -21,13 +22,25 @@ struct AppSettings {
     bool alwaysOnTop{false};
     bool startWithWindows{false};
     transcription::Model transcriptionModel{transcription::Model::Base};
+#ifndef _WIN32
+    // Lets the desktop portal reuse the last screen without asking again.
+    std::string screenRestoreToken;
+#endif
 };
 
+#ifdef _WIN32
 // The optional registry path keeps the production key stable while allowing
 // isolated round-trip tests to use their own temporary key.
 AppSettings loadAppSettings(const std::wstring& registryPath = L"Software\\Fast Record");
 bool saveAppSettings(
     const AppSettings& settings,
     const std::wstring& registryPath = L"Software\\Fast Record");
+#else
+std::filesystem::path defaultSettingsFile();
+AppSettings loadAppSettings(const std::filesystem::path& file = defaultSettingsFile());
+bool saveAppSettings(
+    const AppSettings& settings,
+    const std::filesystem::path& file = defaultSettingsFile());
+#endif
 
 } // namespace fastrecord

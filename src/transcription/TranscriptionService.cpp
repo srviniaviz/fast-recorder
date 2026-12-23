@@ -1,5 +1,8 @@
 #include "transcription/TranscriptionService.h"
 
+#include "transcription/ModelArtifacts.h"
+#include "transcription/WhisperRunner.h"
+
 #include <Windows.h>
 #include <bcrypt.h>
 #include <mfapi.h>
@@ -12,7 +15,6 @@
 #include <shlobj.h>
 #include <winhttp.h>
 #include <wrl/client.h>
-#include <whisper.h>
 
 #include <algorithm>
 #include <array>
@@ -22,8 +24,6 @@
 #include <fstream>
 #include <limits>
 #include <memory>
-#include <string_view>
-#include <thread>
 #include <vector>
 
 namespace fastrecord::transcription {
@@ -32,18 +32,6 @@ namespace {
 
 using Microsoft::WRL::ComPtr;
 
-struct ModelArtifact {
-    Model model;
-    std::uint64_t size;
-    const wchar_t* sha256;
-};
-
-constexpr wchar_t kModelRepositoryRevision[] = L"5359861c739e955e79d9a303bcbc70fb988958b1";
-constexpr std::array<ModelArtifact, 3> kModelArtifacts{{
-    {Model::Tiny, 77'691'713, L"be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21"},
-    {Model::Base, 147'951'465, L"60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe"},
-    {Model::Small, 487'601'967, L"1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b"},
-}};
 constexpr std::uint64_t kSampleRate = 16'000;
 constexpr std::uint64_t kMaximumAudioSeconds = 2 * 60 * 60;
 constexpr DWORD kAllReaderStreams = static_cast<DWORD>(MF_SOURCE_READER_ALL_STREAMS);
@@ -59,21 +47,6 @@ struct WinHttpCloser {
 };
 
 using WinHttpHandle = std::unique_ptr<void, WinHttpCloser>;
-
-const ModelArtifact& modelArtifact(Model model) noexcept {
-    for (const auto& artifact : kModelArtifacts) {
-        if (artifact.model == model) {
-            return artifact;
-        }
-    }
-    return kModelArtifacts[1];
-}
-
-std::wstring modelDownloadUrl(Model model) {
-    return L"https://huggingface.co/ggerganov/whisper.cpp/resolve/" +
-        std::wstring(kModelRepositoryRevision) + L"/ggml-" +
-        std::wstring(modelPresentation(model).id) + L".bin";
-}
 
 class MediaFoundationLifetime final {
 public:
@@ -350,29 +323,6 @@ bool downloadModelFile(
     return true;
 }
 
-std::wstring decodeUtf8(const char* text) {
-    if (text == nullptr || *text == '\0') {
-        return {};
-    }
-    const int required = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text, -1, nullptr, 0);
-    if (required <= 1) {
-        return {};
-    }
-    std::wstring result(static_cast<std::size_t>(required), L'\0');
-    const int written = MultiByteToWideChar(
-        CP_UTF8, MB_ERR_INVALID_CHARS, text, -1, result.data(), required);
-    if (written <= 1) {
-        return {};
-    }
-    result.resize(static_cast<std::size_t>(written - 1));
-    return result;
-}
-
-struct WhisperProgressContext {
-    std::stop_token cancellation;
-    const ProgressCallback* progress{nullptr};
-};
-
 bool decodeAudio(
     const std::filesystem::path& videoPath,
     std::stop_token cancellation,
@@ -567,76 +517,7 @@ bool transcribeVideo(
         return false;
     }
 
-    const std::string modelFile = encodeUtf8(modelPath(model).wstring());
-    whisper_context_params contextParams = whisper_context_default_params();
-    contextParams.use_gpu = false;
-    whisper_context* rawContext = whisper_init_from_file_with_params(modelFile.c_str(), contextParams);
-    if (rawContext == nullptr) {
-        error = L"O modelo Whisper não pôde ser carregado. Tente baixá-lo novamente.";
-        return false;
-    }
-    const std::unique_ptr<whisper_context, decltype(&whisper_free)> context(rawContext, &whisper_free);
-
-    WhisperProgressContext callbackContext{cancellation, &progress};
-    whisper_full_params params = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
-    params.n_threads = static_cast<int>(std::clamp(
-        std::thread::hardware_concurrency(), 2u, 8u));
-    params.language = "auto";
-    // `language = "auto"` detects the language and continues with decoding;
-    // detect_language=true returns after classification without transcription.
-    params.detect_language = false;
-    params.no_context = true;
-    params.print_realtime = false;
-    params.print_progress = false;
-    params.print_timestamps = false;
-    params.progress_callback = [](whisper_context*, whisper_state*, int percent, void* userData) {
-        const auto* state = static_cast<const WhisperProgressContext*>(userData);
-        if (state != nullptr && state->progress != nullptr && *state->progress) {
-            const int mapped = 16 + std::clamp(percent, 0, 100) * 83 / 100;
-            (*state->progress)(mapped, L"Transcrevendo com Whisper…");
-        }
-    };
-    params.progress_callback_user_data = &callbackContext;
-    params.abort_callback = [](void* userData) {
-        const auto* state = static_cast<const WhisperProgressContext*>(userData);
-        return state != nullptr && state->cancellation.stop_requested();
-    };
-    params.abort_callback_user_data = &callbackContext;
-
-    if (audio.size() > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
-        error = L"O vídeo é longo demais para a transcrição atual.";
-        return false;
-    }
-    const int result = whisper_full(
-        context.get(), params, audio.data(), static_cast<int>(audio.size()));
-    if (result != 0) {
-        error = cancellation.stop_requested()
-            ? L"Transcrição cancelada."
-            : L"O Whisper não conseguiu transcrever este áudio.";
-        return false;
-    }
-
-    const int count = whisper_full_n_segments(context.get());
-    segments.reserve(static_cast<std::size_t>(std::max(count, 0)));
-    for (int index = 0; index < count; ++index) {
-        const char* text = whisper_full_get_segment_text(context.get(), index);
-        if (text == nullptr || *text == '\0') {
-            continue;
-        }
-        const std::int64_t start = static_cast<std::int64_t>(
-            whisper_full_get_segment_t0(context.get(), index)) * 10;
-        const std::int64_t end = static_cast<std::int64_t>(
-            whisper_full_get_segment_t1(context.get(), index)) * 10;
-        segments.push_back({start, std::max(start, end), decodeUtf8(text)});
-    }
-    if (segments.empty()) {
-        error = L"O Whisper terminou, mas não encontrou fala neste vídeo.";
-        return false;
-    }
-    if (progress) {
-        progress(100, L"Transcrição concluída.");
-    }
-    return true;
+    return runWhisper(modelPath(model), audio, cancellation, progress, segments, error);
 }
 
 } // namespace fastrecord::transcription

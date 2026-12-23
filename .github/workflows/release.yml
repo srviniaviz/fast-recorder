@@ -17,6 +17,9 @@ jobs:
   release:
     name: Windows release
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
 
     steps:
       - name: Checkout
@@ -99,3 +102,36 @@ jobs:
           } else {
             gh release create $env:RELEASE_TAG $setup $portable --title "Fast Record $env:RELEASE_TAG" --generate-notes --latest
           }
+
+  # Runs after the Windows release, so a problem here never blocks it.
+  fedora:
+    name: Fedora package
+    needs: release
+    runs-on: ubuntu-latest
+    container: registry.fedoraproject.org/fedora:45
+
+    steps:
+      - name: Install dependencies
+        run: >
+          dnf install -y --setopt=install_weak_deps=False
+          git gh gcc-c++ cmake ninja-build rpm-build
+          gtk3-devel webkit2gtk4.1-devel libsoup3-devel libappindicator-gtk3-devel
+          gstreamer1-devel gstreamer1-plugins-base-devel
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build and package
+        env:
+          APP_VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          cmake -S . -B build-ci -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr "-DFASTRECORD_VERSION=$APP_VERSION"
+          cmake --build build-ci --target fast-record
+          cd build-ci && cpack -G RPM
+
+      - name: Publish to the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.release.outputs.tag }}
+        run: gh release upload "$RELEASE_TAG" build-ci/*.rpm --clobber --repo "$GITHUB_REPOSITORY"

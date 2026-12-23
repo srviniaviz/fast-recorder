@@ -27,13 +27,15 @@ configure_file(
 
 include(FetchContent)
 
-set(FASTRECORD_WEBVIEW2_VERSION "1.0.4191.47" CACHE STRING "WebView2 SDK version")
-FetchContent_Declare(
-    webview2
-    URL "https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/${FASTRECORD_WEBVIEW2_VERSION}"
-    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
-)
-FetchContent_MakeAvailable(webview2)
+if(WIN32)
+    set(FASTRECORD_WEBVIEW2_VERSION "1.0.4191.47" CACHE STRING "WebView2 SDK version")
+    FetchContent_Declare(
+        webview2
+        URL "https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/${FASTRECORD_WEBVIEW2_VERSION}"
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    )
+    FetchContent_MakeAvailable(webview2)
+endif()
 
 # The recorder uses Whisper locally for optional video transcription. Only the
 # inference library is built; model weights are downloaded by the user in-app.
@@ -65,6 +67,12 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# Everything below is the Windows app. Linux has its own targets.
+if(NOT WIN32)
+    include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/Linux.cmake")
+    return()
+endif()
+
 add_executable(fast-record WIN32
     src/main.cpp
     src/app/AppController.cpp
@@ -72,6 +80,7 @@ add_executable(fast-record WIN32
     src/app/UpdateService.cpp
     src/transcription/TranscriptFormat.cpp
     src/transcription/TranscriptionService.cpp
+    src/transcription/WhisperRunner.cpp
     src/platform/CaptureSelector.cpp
     src/platform/Monitors.cpp
     src/platform/TrayIcon.cpp

@@ -1,6 +1,10 @@
 #pragma once
 
+#ifdef _WIN32
 #include <Windows.h>
+#else
+#include "linux/CaptureStream.h"
+#endif
 
 #include <cstdint>
 #include <filesystem>
@@ -19,6 +23,8 @@ enum class EncoderEngine {
     // Kept after Software so settings written by older builds keep their
     // original numeric values.
     Qsv,
+    // Linux only: AMD and Intel GPUs share the VA-API encoders.
+    Vaapi,
 };
 
 enum class VideoCodec {
@@ -35,10 +41,16 @@ enum class CaptureTargetKind {
 
 struct CaptureTarget {
     CaptureTargetKind kind{CaptureTargetKind::CurrentMonitor};
+#ifdef _WIN32
     HMONITOR monitor{nullptr};
     HWND window{nullptr};
+#else
+    // Monitor or window the user granted through the desktop portal.
+    linux_desktop::CaptureStream stream;
+#endif
 };
 
+#ifdef _WIN32
 // Lets the UI thread ask a running window capture to follow another window.
 // The capture worker polls take() between frames.
 class CaptureRetarget final {
@@ -57,6 +69,9 @@ private:
     std::mutex m_mutex;
     HWND m_pending{nullptr};
 };
+#else
+using CaptureRetarget = linux_desktop::CaptureRetarget;
+#endif
 
 struct RecordingSettings {
     CaptureTarget target{};
@@ -65,8 +80,13 @@ struct RecordingSettings {
     std::uint32_t height{1080};
     std::uint32_t framesPerSecond{30};
     std::uint32_t bitrateMbps{20};
+#ifdef _WIN32
     // Desktop coordinates used when target.kind is SelectedRegion.
     RECT captureRegion{};
+#else
+    // Pixels of the captured monitor used when target.kind is SelectedRegion.
+    linux_desktop::CaptureRegion captureRegion{};
+#endif
     EncoderEngine engine{EncoderEngine::Automatic};
     VideoCodec codec{VideoCodec::H264};
     bool captureCursor{true};

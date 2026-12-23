@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Fast Record
+GenericName=Gravador de tela
+Comment=Grave a tela, uma janela ou uma região
+Exec=fast-record
+Icon=io.github.srviniaviz.FastRecord
+Terminal=false
+Categories=AudioVideo;Video;Recorder;
+Keywords=gravar;tela;vídeo;screen;recorder;screencast;
+StartupWMClass=io.github.srviniaviz.FastRecord

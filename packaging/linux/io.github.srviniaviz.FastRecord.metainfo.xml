@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.srviniaviz.FastRecord</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Fast Record</name>
+  <summary>Gravador de tela que fica na bandeja do sistema</summary>
+  <description>
+    <p>Grava a tela inteira, uma janela ou uma região em MP4, com microfone e áudio do PC. Também transcreve vídeos no próprio computador com o Whisper.</p>
+  </description>
+  <launchable type="desktop-id">io.github.srviniaviz.FastRecord.desktop</launchable>
+  <url type="homepage">https://github.com/srviniaviz/fast-recorder</url>
+  <url type="bugtracker">https://github.com/srviniaviz/fast-recorder/issues</url>
+  <developer id="io.github.srviniaviz"><name>srviniaviz</name></developer>
+  <content_rating type="oars-1.1"/>
+</component>

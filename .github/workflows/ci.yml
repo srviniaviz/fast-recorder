@@ -1,0 +1,56 @@
+name: Build and test
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fast-record-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build-ci -A x64
+      - name: Build
+        run: cmake --build build-ci --config Release --parallel
+      - name: Run unit tests
+        run: ctest --test-dir build-ci -C Release --output-on-failure
+
+  fedora:
+    name: Fedora
+    runs-on: ubuntu-latest
+    container: registry.fedoraproject.org/fedora:45
+    steps:
+      - name: Install dependencies
+        run: >
+          dnf install -y --setopt=install_weak_deps=False
+          git gcc-c++ cmake ninja-build rpm-build desktop-file-utils
+          gtk3-devel webkit2gtk4.1-devel libsoup3-devel libappindicator-gtk3-devel
+          gstreamer1-devel gstreamer1-plugins-base-devel
+          gstreamer1-plugins-good gstreamer1-plugins-bad-free
+          gstreamer1-plugin-openh264 gstreamer1-plugin-libav
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build-ci -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+      - name: Build
+        run: cmake --build build-ci
+      # The tests record in real time; more jobs than cores would skew them.
+      - name: Run tests
+        run: ctest --test-dir build-ci --output-on-failure -j 2
+      - name: Package and install the RPM
+        run: |
+          (cd build-ci && cpack -G RPM)
+          dnf install -y build-ci/*.rpm
+          desktop-file-validate /usr/share/applications/io.github.srviniaviz.FastRecord.desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fast-record-rpm
+          path: build-ci/*.rpm
