@@ -4,6 +4,12 @@ on:
   push:
     branches:
       - main
+    # O site e estes arquivos não mudam o app, então não geram versão nova.
+    paths-ignore:
+      - "site/**"
+      - "README.md"
+      - ".github/workflows/pages.yml"
+      - ".github/workflows/release.yml"
   workflow_dispatch:
 
 permissions:

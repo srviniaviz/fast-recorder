@@ -1,0 +1,55 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/schibsted-grotesk";
+
+/* Cores tiradas do próprio app: vermelho de gravar, grafite do painel e azul de apoio. */
+:root {
+  --radius: 0.75rem;
+  --background: #ffffff;
+  --foreground: #161618;
+  --muted: #f0f0f2;
+  --muted-foreground: #4c4c52;
+  --primary: #161618;
+  --primary-foreground: #ffffff;
+  --accent: #f0f0f2;
+  --accent-foreground: #161618;
+  --border: #d2d2d7;
+  --ring: #0b6bdc;
+  --gravar: #d92b38;
+  --grafite: #1c1c1e;
+}
+
+@theme inline {
+  --font-sans: "Schibsted Grotesk Variable", system-ui, sans-serif;
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-ring: var(--ring);
+  --color-gravar: var(--gravar);
+  --color-grafite: var(--grafite);
+}
+
+@layer base {
+  * { border-color: var(--border); }
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  body { background: var(--background); color: var(--foreground); font-family: var(--font-sans); font-size: 17px; line-height: 1.5; }
+  h1, h2, h3 { text-wrap: balance; }
+  :where(a):focus-visible { outline: 3px solid currentColor; outline-offset: 3px; border-radius: 4px; }
+}
+
+@utility titulo { font-size: clamp(2rem, 3.6vw, 2.875rem); line-height: 1.06; letter-spacing: -0.03em; font-weight: 700; }
+@utility faixa { padding-inline: max(20px, 4vw); }
+@utility miolo { max-width: 1200px; margin-inline: auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, ::before, ::after { animation: none !important; transition: none !important; }
+}

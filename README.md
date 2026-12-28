@@ -8,6 +8,10 @@
   Um gravador de tela para Windows e Linux feito para sair do caminho.
 </p>
 
+<p align="center">
+  <a href="https://srviniaviz.github.io/fast-recorder/">Site e downloads</a>
+</p>
+
 O Fast Record vive na bandeja do sistema e abre um painel compacto quando você precisa dele. A ideia é simples: escolher a fonte, ajustar a qualidade e começar a captura sem atravessar assistentes ou telas desnecessárias.
 
 > [!IMPORTANT]
@@ -161,9 +165,19 @@ e timestamps das legendas SRT. Os testes `capture-smoke`,
 gráfica, dispositivos de áudio e, no caso do NVENC e do AMF, uma GPU da NVIDIA
 ou da AMD compatível.
 
+## Site
+
+A página do projeto fica em `site/` (Vite, React e shadcn/ui) e é publicada no GitHub
+Pages a cada mudança na `main`. O painel de demonstração é gerado a partir de
+`src/ui/AppPage.h`, então acompanha a interface do app.
+
+    cd site
+    npm ci
+    npm run dev
+
 ## Releases
 
-Todo push na branch `main` dispara o workflow de release. A versão é criada a
+Todo push na branch `main` que muda o app dispara o workflow de release. A versão é criada a
 partir do número da execução, seguindo o formato `v0.1.<build>`; assim, cada
 commit publicado recebe uma tag própria e não sobrescreve uma versão anterior.
 
@@ -258,6 +272,7 @@ Gerenciador de Dispositivos, use H.264 e faça uma captura curta.
     src/recording/   estado do gravador e sondas NVENC/AMF/QSV
     src/resources/   recursos compilados no executável
     src/ui/          WebView2 e interface do painel
+    site/            página do projeto no GitHub Pages
 
 ## Próximos passos
 
