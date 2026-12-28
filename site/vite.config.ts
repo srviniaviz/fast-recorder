@@ -4,8 +4,8 @@ import {fileURLToPath} from 'node:url';
 import {defineConfig} from 'vite';
 
 export default defineConfig({
-  // O GitHub Pages publica em srviniaviz.github.io/fast-recorder/.
-  base: '/fast-recorder/',
+  // Caminhos relativos: o site funciona no domínio próprio e em github.io/fast-recorder/.
+  base: './',
   plugins: [react(), tailwindcss()],
   resolve: {alias: {'@': fileURLToPath(new URL('./src', import.meta.url))}},
 });

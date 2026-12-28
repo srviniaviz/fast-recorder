@@ -33,7 +33,7 @@ export function Panel({title, tab, lazy, onState}: Props) {
       <iframe
         ref={frame}
         title={title}
-        src={`${import.meta.env.BASE_URL}painel.html${tab ? `?aba=${tab}` : ''}`}
+        src={`painel.html${tab ? `?aba=${tab}` : ''}`}
         loading={lazy ? 'lazy' : 'eager'}
         width={WIDTH}
         height={HEIGHT}

@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://srviniaviz.github.io/fast-recorder/">Site e downloads</a>
+  <a href="https://fastrecord.avizdev.com.br/">Site e downloads</a>
 </p>
 
 O Fast Record vive na bandeja do sistema e abre um painel compacto quando você precisa dele. A ideia é simples: escolher a fonte, ajustar a qualidade e começar a captura sem atravessar assistentes ou telas desnecessárias.
